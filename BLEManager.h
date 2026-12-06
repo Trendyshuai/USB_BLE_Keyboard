@@ -17,6 +17,8 @@ public:
     void update();
     // 将 USB 键盘报告编码为 BLE HID 输入报告并通知主机。
     void sendKeyboardReport(const KeyboardReport& report);
+    // 更新 BLE Battery Service 电量特征。
+    void setBatteryLevel(uint8_t level);
     // 切换广播槽位；若当前已连接，先请求断开连接。
     bool setActiveSlot(uint8_t slot);
     // 清除当前槽位的配对信息，连接中则先请求断开。

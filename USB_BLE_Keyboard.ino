@@ -3,11 +3,13 @@
 #include "BLEManager.h"
 #include "LEDManager.h"
 #include "USBManager.h"
+#include "BatteryManager.h"
 
 ButtonManager buttonManager;
 LEDManager ledManager;
 USBManager usbManager;
 BLEManager bleManager;
+BatteryManager batteryManager;
 
 // 初始化串口及各功能模块；USB 或 BLE 初始化失败时保留错误日志。
 void setup() {
@@ -22,6 +24,8 @@ void setup() {
 
     buttonManager.begin();
     ledManager.begin();
+    batteryManager.begin();
+    batteryManager.update();
 
     const bool usbReady = usbManager.begin();
     if (!usbReady) {
@@ -32,6 +36,11 @@ void setup() {
     if (!bleReady) {
         Serial.println("[ERROR] BLE HID initialization failed");
     }
+    bleManager.setBatteryLevel(batteryManager.levelPercent());
+
+    Serial.printf("[BATTERY] %u%% (%u mV)\n",
+                  static_cast<unsigned>(batteryManager.levelPercent()),
+                  static_cast<unsigned>(batteryManager.voltageMv()));
 
     if (usbReady) {
         Serial.println("[READY] Insert a USB keyboard");
@@ -45,6 +54,13 @@ void setup() {
 // 每轮先处理 USB 主机事件，再转发键盘报告并处理 BLE、按键和 LED 状态。
 void loop() {
     static bool wasConnected = false;
+    if (batteryManager.update()) {
+        bleManager.setBatteryLevel(batteryManager.levelPercent());
+        Serial.printf("[BATTERY] %u%% (%u mV)\n",
+                      static_cast<unsigned>(batteryManager.levelPercent()),
+                      static_cast<unsigned>(batteryManager.voltageMv()));
+    }
+
     usbManager.task();
 
     KeyboardReport report;

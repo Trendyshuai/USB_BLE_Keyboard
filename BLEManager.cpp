@@ -139,6 +139,7 @@ bool BLEManager::begin() {
     _hid->setManufacturer("ESP32-S3");
     _hid->setPnp(0x02, 0x303A, 0x1001, 0x0100);
     _hid->setHidInfo(0, 1);
+    _hid->setBatteryLevel(0);
     _hid->setReportMap(keyboardReportMap, sizeof(keyboardReportMap));
     _server->start();
     _inputReport = _hid->getInputReport(1);
@@ -303,6 +304,12 @@ void BLEManager::sendKeyboardReport(const KeyboardReport& report) {
     };
     _inputReport->setValue(hidReport, sizeof(hidReport));
     _inputReport->notify();
+}
+
+void BLEManager::setBatteryLevel(uint8_t level) {
+    if (_hid != nullptr) {
+        _hid->setBatteryLevel(level, isConnected());
+    }
 }
 
 bool BLEManager::setActiveSlot(uint8_t slot) {
@@ -501,6 +508,7 @@ bool BLEManager::applySlotConfiguration() {
     if (!NimBLEDevice::setDeviceName(deviceName) ||
         !advertising->setAppearance(HID_KEYBOARD) ||
         !advertising->addServiceUUID("1812") ||
+        !advertising->addServiceUUID("180F") ||
         !advertising->setName(deviceName)) {
         Serial.printf(
             "[BLE] Failed to configure advertising for slot %u\n",
