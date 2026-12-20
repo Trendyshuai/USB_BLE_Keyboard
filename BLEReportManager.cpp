@@ -29,6 +29,7 @@ void BLEReportManager::begin(NimBLECharacteristic* inputReport) {
   _inputReport->setValue(reinterpret_cast<const uint8_t*>(&_latest), sizeof(_latest));
 }
 
+// 仅在连接有效、订阅已建立且加密完成后才允许发送 HID 通知。
 void BLEReportManager::setLinkState(bool connected, bool subscribed, uint16_t connHandle) {
   const bool wasReady = ready();
   const uint16_t oldHandle = _connHandle;
@@ -81,6 +82,7 @@ void BLEReportManager::submitReport(const KeyboardReport& report, bool forceRele
   _nextAttemptMs = now;
 }
 
+// 实体按键也会重置键盘空闲计时，并退出空闲状态。
 void BLEReportManager::notifyUserActivity(uint32_t nowMs) {
   const bool wasIdle = _idle;
   _idle = false;
@@ -106,6 +108,7 @@ bool BLEReportManager::sendLatest() {
 }
 
 void BLEReportManager::advanceReleaseRepeat(uint32_t nowMs) {
+  // 对释放报告分阶段重复发送，降低 BLE 通知丢失后主机残留按键状态的风险。
   if (_releaseStage == 1) {
     _releaseStage = 2;
     _nextAttemptMs = nowMs + BLE_RELEASE_REPEAT_2_MS;
@@ -116,6 +119,7 @@ void BLEReportManager::advanceReleaseRepeat(uint32_t nowMs) {
 }
 
 void BLEReportManager::update(uint32_t nowMs) {
+  // 空闲只影响省电状态跟踪，不会关闭 USB 或 BLE；脏报告按时间重试发送。
   if (!_idle && nowMs - _lastUsbActivityMs >= BLE_IDLE_TIMEOUT_MS) {
     _idle = true;
     Serial.println(F("[BLE] Keyboard idle mode entered; BLE and USB remain active"));

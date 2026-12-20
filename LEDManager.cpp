@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 void LEDManager::begin() {
+  // 初始化所有槽位 LED；PWM 不可用时由 writeLed 回退到普通数字输出。
   for (uint8_t i = 0; i < DEVICE_SLOT_COUNT; ++i) {
     pinMode(LED_PINS[i], OUTPUT);
     digitalWrite(LED_PINS[i], LED_ACTIVE_LOW ? HIGH : LOW);
@@ -48,11 +49,13 @@ void LEDManager::showClearFeedback(bool allSlots) {
   render(_clearStartedAtMs);
 }
 
+// 按当前状态持续刷新输出；状态切换时由 setStatus/wake 重置闪烁相位。
 void LEDManager::update(uint32_t nowMs) {
   render(nowMs);
 }
 
 void LEDManager::render(uint32_t nowMs) {
+  // 清除提示有独立的短时闪烁；其余时间只点亮当前槽位并按连接状态选择频率。
   if (_clearActive && static_cast<uint32_t>(nowMs - _clearStartedAtMs) >= LED_CLEAR_FEEDBACK_MS) {
     _clearActive = false;
   }
@@ -87,6 +90,7 @@ void LEDManager::render(uint32_t nowMs) {
 }
 
 void LEDManager::writeLed(uint8_t index, bool lit, uint8_t brightness) {
+  // 按 LED 有效电平换算 PWM 占空比；PWM 写入失败后切换为数字输出。
   const uint8_t pin = LED_PINS[index];
   if (_pwmAvailable[index]) {
     const uint32_t maxDuty = (1UL << LED_PWM_RESOLUTION_BITS) - 1UL;

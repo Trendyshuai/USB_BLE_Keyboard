@@ -5,6 +5,7 @@
 #include "Config.h"
 
 void ButtonManager::begin() {
+  // 按键为低电平按下；若上电时已按住，则忽略到首次松开，避免误触发操作。
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   _rawPressed = digitalRead(BUTTON_PIN) == LOW;
   _stablePressed = _rawPressed;
@@ -23,6 +24,7 @@ ButtonEvent ButtonManager::update(uint8_t currentSlot, uint32_t nowMs) {
     _rawChangedAtMs = nowMs;
   }
 
+  // 输入稳定达到消抖时间后才记录按下/松开，并在按下瞬间锁定操作槽位。
   ButtonEvent event{ButtonEventType::None, 0};
   if (rawPressed != _stablePressed && static_cast<uint32_t>(nowMs - _rawChangedAtMs) >= BUTTON_DEBOUNCE_MS) {
     _stablePressed = rawPressed;
@@ -52,6 +54,7 @@ ButtonEvent ButtonManager::update(uint8_t currentSlot, uint32_t nowMs) {
     }
   }
 
+  // 长按时提前提示清除；超过全清阈值则立即触发，防止松开事件重复执行。
   if (rawPressed && _pressActive && _stablePressed && !_resetFired) {
     const uint32_t heldMs = nowMs - _pressStartedAtMs;
     if (heldMs > BUTTON_RESET_HOLD_MS) {

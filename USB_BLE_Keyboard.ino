@@ -18,6 +18,7 @@ BLEManager bleManager;
 bool lastKeyboardMounted = false;
 bool lastIdleState = false;
 
+// 初始化 USB Host、按键、指示灯、电池采样和 BLE HID 服务。
 void setup() {
   Serial.begin(SERIAL_BAUD_RATE);
   delay(200);
@@ -39,6 +40,7 @@ void setup() {
   lastKeyboardMounted = usbManager.isKeyboardMounted();
 }
 
+// 主循环先及时转发 USB 键盘报告，再处理按键、BLE 状态维护和低频电池采样。
 void loop() {
   const uint32_t now = millis();
 
@@ -59,10 +61,11 @@ void loop() {
   const ButtonEvent buttonEvent = buttonManager.update(bleManager.currentSlot(), now);
   if (buttonManager.consumeActivity()) {
     ledManager.wake();
-    // 实体按键操作退出空闲模式，空闲计时从此刻重新开始。
+    // 实体按键操作退出空闲亮度模式，并从此刻重新计算空闲时间。
     bleManager.notifyUserActivity(now);
   }
 
+  // 短按切槽；长按清除按下时所在槽位的配对；超长按清除全部配对。
   switch (buttonEvent.type) {
     case ButtonEventType::ShortPress:
       bleManager.switchSlot((buttonEvent.slot + 1) % DEVICE_SLOT_COUNT);
@@ -86,6 +89,7 @@ void loop() {
 
   bleManager.update(now);
 
+  // BLE 管理器通过状态接口驱动当前槽位 LED；清除操作完成后再显示反馈。
   bool clearAllSlots = false;
   if (bleManager.consumeClearFeedback(clearAllSlots)) {
     ledManager.showClearFeedback(clearAllSlots);
@@ -100,6 +104,7 @@ void loop() {
   }
   ledManager.update(millis());
 
+  // 电量仅在采样结果首次产生或百分比变化时更新 BLE 电池服务。
   if (batteryManager.update(now)) {
     const uint8_t percentage = batteryManager.getPercentage();
     bleManager.setBatteryLevel(percentage);

@@ -18,6 +18,7 @@ void USBManager::startHost(uint32_t nowMs) {
     return;
   }
 
+  // USB Host 启动失败时不阻塞主循环，按配置间隔重试。
   if (USBHost.begin()) {
     _hostStarted = true;
     Serial.println(F("[USB] Host initialized"));
@@ -38,6 +39,7 @@ void USBManager::update(uint32_t nowMs) {
 bool USBManager::readReport(KeyboardReport& report, bool& forcedRelease) {
   forcedRelease = false;
 
+  // USB 回调与主循环共享环形队列，读取时在临界区内更新队列游标。
   portENTER_CRITICAL(&_queueMux);
   if (_count == 0) {
     portEXIT_CRITICAL(&_queueMux);
@@ -74,6 +76,7 @@ void USBManager::enqueueReport(const KeyboardReport& report, bool forcedRelease)
     portEXIT_CRITICAL(&_queueMux);
     return;
   }
+  // 队列满时丢弃最旧报告，优先保留最新键盘状态。
   if (_count == USB_REPORT_QUEUE_SIZE) {
     _tail = static_cast<uint8_t>((_tail + 1U) % USB_REPORT_QUEUE_SIZE);
     --_count;
@@ -93,6 +96,7 @@ void USBManager::onKeyboardMounted() {
 }
 
 void USBManager::onKeyboardUnmounted() {
+  // 键盘拔出时丢弃旧输入并排入释放报告，防止 BLE 主机残留按键按下状态。
   portENTER_CRITICAL(&_queueMux);
   _keyboardMounted = false;
   _head = 0;

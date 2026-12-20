@@ -151,6 +151,7 @@ bool BLEManager::begin() {
     return true;
   }
 
+  // 从 NVS 恢复当前槽位和各槽位配对主机元数据，供地址校验及定向广播使用。
   if (!_preferences.begin(BLE_PREFERENCES_NAMESPACE, false)) {
     Serial.println(F("[BLE] Preferences initialization failed"));
     return false;
@@ -230,6 +231,7 @@ bool BLEManager::applySelectedSlot() {
     return false;
   }
 
+  // 每个槽位使用由芯片 eFuse MAC 派生的稳定静态随机地址。
   _advertising->stop();
   if (!NimBLEDevice::setOwnAddrType(BLE_OWN_ADDR_RANDOM) || !NimBLEDevice::setOwnAddr(address)) {
     Serial.println(F("[BLE] Failed to apply slot random static address"));
@@ -263,7 +265,7 @@ bool BLEManager::configureAdvertising() {
     return false;
   }
 
-  // Keep the device name in the scan response so the primary 31-byte packet has room for service data.
+  // 名称放入扫描响应，给主广播包留出 HID 和电池服务数据空间。
   _advertising->enableScanResponse(true);
   _advertising->setAdvertisingCompleteCallback([this](NimBLEAdvertising*) {
     handleAdvertisingComplete();
@@ -305,6 +307,7 @@ bool BLEManager::startAdvertising(uint32_t nowMs) {
 
   const PeerAddress& peer = _slots[_selectedSlot].peer;
   _advertising->setDiscoverableMode(BLE_GAP_DISC_MODE_GEN);
+  // 已配对槽位只对保存的主机定向可连接广播；未配对槽位开放等待配对。
   _advertising->setConnectableMode(peer.valid ? BLE_GAP_CONN_MODE_DIR : BLE_GAP_CONN_MODE_UND);
   _advertising->enableScanResponse(true);
   const NimBLEAddress target = toNimBLEAddress(peer);
@@ -339,6 +342,7 @@ void BLEManager::maintainAdvertising(uint32_t nowMs) {
   if (link.connected) {
     return;
   }
+  // 连接期间不广播；断开后按检查周期恢复所选槽位的广播。
   if (!timeReached(nowMs, _nextAdvertisingAttemptMs)) {
     return;
   }
@@ -366,6 +370,7 @@ bool BLEManager::switchSlot(uint8_t slot) {
   _nextSlotSaveMs = millis();
   _nextSlotApplyMs = millis();
   _unexpectedDisconnect = false;
+  // 使旧连接事件失效并拒绝新连接，先停止广播，再由更新循环完成断连和换地址。
   invalidateConnectionEvents();
   _advertising->stop();
 
@@ -384,6 +389,7 @@ void BLEManager::processSlotChange(uint32_t nowMs) {
     return;
   }
 
+  // 确认广播已经停止后才继续；若仍有连接，等待断开后再应用新槽位地址。
   if (_advertising->isAdvertising()) {
     if (!_advertising->stop()) {
       if (nowMs - _lastAdvertisingErrorLogMs >= 1000) {
@@ -459,6 +465,7 @@ void BLEManager::scheduleOperation(PendingOperation operation, uint8_t slot, con
     _peerSavePending[slot] = false;
   }
 
+  // 清除配对期间暂停接入和广播，并主动断开现有连接。
   invalidateConnectionEvents();
   _advertising->stop();
 
@@ -589,6 +596,7 @@ void BLEManager::rememberBoundPeer(uint8_t slot, const PeerAddress& peer) {
     return;
   }
 
+  // 将已加密且已绑定连接的身份地址归属到原槽位，避免同一主机占用多个槽位。
   portENTER_CRITICAL(&_stateMux);
   if (peerAssignedToOtherSlot(slot, peer)) {
     portEXIT_CRITICAL(&_stateMux);
@@ -645,6 +653,7 @@ bool BLEManager::savePeerMetadata(uint8_t slot) {
     uint8_t type;
   } stored;
 
+  // 配对元数据与 NimBLE bond 分开保存；此处记录槽位对应的主机地址和地址类型。
   const PeerAddress& peer = _slots[slot].peer;
   memcpy(stored.value, peer.value, 6);
   stored.type = peer.type;
@@ -719,6 +728,7 @@ void BLEManager::processEvents(uint32_t nowMs) {
   uint16_t paramsTimeout = 0;
   bool advertisingStopped = false;
 
+  // 回调可能运行在 NimBLE 任务中；先在临界区取出事件快照，再在主循环处理耗时逻辑。
   portENTER_CRITICAL(&_stateMux);
   if (_connectEventPending) {
     connected = true;
@@ -897,6 +907,7 @@ void BLEManager::update(uint32_t nowMs) {
     return;
   }
 
+  // BLE 主循环集中处理异步回调、槽位/清除状态机、持久化、连接维护和广播恢复。
   processEvents(nowMs);
   processSlotChange(nowMs);
   processOperation(nowMs);
@@ -995,6 +1006,7 @@ BLEManager::LinkState BLEManager::linkSnapshot() const {
 
 LEDStatus BLEManager::ledStatus() const {
   LinkState link = linkSnapshot();
+  // 连接状态优先；未连接时按配对记录和断开原因区分等待配对、重连及意外掉线。
   if (link.connected && !_slotChangePending && _operation == PendingOperation::None) {
     return LEDStatus::Connected;
   }
@@ -1036,6 +1048,7 @@ void BLEManager::handleConnect(NimBLEServer* server, NimBLEConnInfo& connInfo) {
   const PeerAddress peer = copyAddress(connInfo.getIdAddress());
   const PeerAddress otaPeer = copyAddress(connInfo.getAddress());
   PeerAddress expectedPeer;
+  // 新连接必须属于当前活动槽位；拒绝未授权接入或分配给其他槽位的主机。
   portENTER_CRITICAL(&_stateMux);
   if (_link.connected) {
     reject = _link.handle != connInfo.getConnHandle();
@@ -1096,6 +1109,7 @@ void BLEManager::handleConnect(NimBLEServer* server, NimBLEConnInfo& connInfo) {
 }
 
 void BLEManager::handleDisconnect(NimBLEConnInfo& connInfo, int reason) {
+  // 回调中只记录断开快照；重连策略由主循环根据是否为主动断开决定。
   portENTER_CRITICAL(&_stateMux);
   if (_link.connected && _link.handle == connInfo.getConnHandle()) {
     _disconnectSlot = _link.slot;

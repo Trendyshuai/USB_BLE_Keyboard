@@ -5,6 +5,7 @@
 #include "Config.h"
 
 void BatteryManager::begin() {
+  // 配置 ADC 分辨率与衰减，提升电池分压输入的可测范围。
   analogReadResolution(12);
   analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
 }
@@ -15,6 +16,7 @@ bool BatteryManager::update(uint32_t nowMs) {
   }
   _lastSampleMs = nowMs;
 
+  // 多次读取取平均，再按分压比和校准参数还原电池电压。
   uint32_t sampleSum = 0;
   for (uint8_t i = 0; i < BATTERY_SAMPLE_COUNT; ++i) {
     if (i != 0) {
@@ -31,6 +33,7 @@ bool BatteryManager::update(uint32_t nowMs) {
   }
   _voltageMillivolts = static_cast<uint32_t>(calibratedMillivolts + 0.5f);
 
+  // 将空电压到满电压线性映射到 0-100%，并限制两端范围。
   uint8_t percentage = 0;
   if (_voltageMillivolts >= BATTERY_FULL_MV) {
     percentage = 100;
