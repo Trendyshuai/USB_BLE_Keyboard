@@ -19,6 +19,7 @@ public:
   void setIdle(bool idle);
   void wake();
   void showClearFeedback(bool allSlots);
+  void turnOff();
   void update(uint32_t nowMs);
 
 private:

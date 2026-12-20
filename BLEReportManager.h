@@ -15,6 +15,7 @@ public:
   void update(uint32_t nowMs);
 
   bool isIdle() const { return _idle; }
+  bool isCurrentReportReleased() const { return _latest.isReleased(); }
 
 private:
   bool sendLatest();

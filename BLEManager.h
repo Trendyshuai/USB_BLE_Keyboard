@@ -25,6 +25,7 @@ public:
 
   uint8_t currentSlot() const { return _selectedSlot; }
   bool isIdle() const { return _reports.isIdle(); }
+  bool isKeyboardReportReleased() const { return _reports.isCurrentReportReleased(); }
   LEDStatus ledStatus() const;
   bool consumeClearFeedback(bool& allSlots);
 

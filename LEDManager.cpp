@@ -1,12 +1,18 @@
 #include "LEDManager.h"
 
 #include <Arduino.h>
+#include <driver/gpio.h>
 
 void LEDManager::begin() {
   // 初始化所有槽位 LED；PWM 不可用时由 writeLed 回退到普通数字输出。
+  gpio_deep_sleep_hold_dis();
   for (uint8_t i = 0; i < DEVICE_SLOT_COUNT; ++i) {
     pinMode(LED_PINS[i], OUTPUT);
     digitalWrite(LED_PINS[i], LED_ACTIVE_LOW ? HIGH : LOW);
+    const esp_err_t holdError = gpio_hold_dis(static_cast<gpio_num_t>(LED_PINS[i]));
+    if (holdError != ESP_OK) {
+      Serial.printf("[LED] Failed to release GPIO%u hold: %d\n", LED_PINS[i], static_cast<int>(holdError));
+    }
     _pwmAvailable[i] = ledcAttach(LED_PINS[i], LED_PWM_FREQUENCY_HZ, LED_PWM_RESOLUTION_BITS);
   }
   _phaseStartedAtMs = millis();
@@ -47,6 +53,18 @@ void LEDManager::showClearFeedback(bool allSlots) {
   _clearSlot = _slot;
   _clearStartedAtMs = millis();
   render(_clearStartedAtMs);
+}
+
+void LEDManager::turnOff() {
+  _clearActive = false;
+  for (uint8_t i = 0; i < DEVICE_SLOT_COUNT; ++i) {
+    writeLed(i, false, 0);
+    const esp_err_t holdError = gpio_hold_en(static_cast<gpio_num_t>(LED_PINS[i]));
+    if (holdError != ESP_OK) {
+      Serial.printf("[LED] Failed to hold GPIO%u off during sleep: %d\n", LED_PINS[i], static_cast<int>(holdError));
+    }
+  }
+  gpio_deep_sleep_hold_en();
 }
 
 // 按当前状态持续刷新输出；状态切换时由 setStatus/wake 重置闪烁相位。
