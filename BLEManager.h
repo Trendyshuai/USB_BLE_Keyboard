@@ -24,7 +24,6 @@ public:
   void setBatteryLevel(uint8_t percentage);
 
   uint8_t currentSlot() const { return _selectedSlot; }
-  bool isInitialized() const { return _initialized; }
   bool isIdle() const { return _reports.isIdle(); }
   LEDStatus ledStatus() const;
   bool consumeClearFeedback(bool& allSlots);

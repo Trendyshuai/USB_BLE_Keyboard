@@ -60,10 +60,6 @@ bool USBManager::isKeyboardMounted() const {
   return mounted;
 }
 
-bool USBManager::isHostStarted() const {
-  return _hostStarted;
-}
-
 void USBManager::onKeyboardReport(uint8_t modifiers, const uint8_t keys[6], void* arg) {
   USBManager* manager = static_cast<USBManager*>(arg);
   if (manager == nullptr) {

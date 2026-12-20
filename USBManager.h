@@ -15,7 +15,6 @@ public:
   void update(uint32_t nowMs);
   bool readReport(KeyboardReport& report, bool& forcedRelease);
   bool isKeyboardMounted() const;
-  bool isHostStarted() const;
 
 private:
   class KeyboardDriver : public USBHostHIDKeyboard {
