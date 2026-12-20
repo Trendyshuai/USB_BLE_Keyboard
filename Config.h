@@ -57,7 +57,7 @@ static constexpr uint32_t BLE_REPORT_RETRY_MS = 5;
 static constexpr uint32_t BLE_RELEASE_REPEAT_1_MS = 50;
 static constexpr uint32_t BLE_RELEASE_REPEAT_2_MS = 100;
 static constexpr uint32_t BLE_IDLE_HEARTBEAT_MS = 1000;
-static constexpr uint32_t BLE_IDLE_TIMEOUT_MS = 1UL * 60UL * 1000UL;
+static constexpr uint32_t BLE_IDLE_TIMEOUT_MS = 5UL * 60UL * 1000UL;
 
 static constexpr uint8_t BATTERY_ADC_PIN = 1;
 static constexpr uint32_t BATTERY_R_HIGH_OHMS = 100000;
