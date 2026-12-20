@@ -305,12 +305,13 @@ bool BLEManager::startAdvertising(uint32_t nowMs) {
 
   const PeerAddress& peer = _slots[_selectedSlot].peer;
   _advertising->setDiscoverableMode(BLE_GAP_DISC_MODE_GEN);
-  _advertising->setConnectableMode(BLE_GAP_CONN_MODE_UND);
+  _advertising->setConnectableMode(peer.valid ? BLE_GAP_CONN_MODE_DIR : BLE_GAP_CONN_MODE_UND);
   _advertising->enableScanResponse(true);
-  const bool started = _advertising->start(0);
+  const NimBLEAddress target = toNimBLEAddress(peer);
+  const bool started = peer.valid ? _advertising->start(0, &target) : _advertising->start(0);
   if (started) {
     if (peer.valid) {
-      Serial.printf("[BLE] Reconnect advertising for slot %u; expected host %s\n",
+      Serial.printf("[BLE] Directed reconnect advertising for slot %u; expected host %s\n",
                     _selectedSlot + 1,
                     addressString(peer).c_str());
     } else {
@@ -381,6 +382,19 @@ bool BLEManager::switchSlot(uint8_t slot) {
 void BLEManager::processSlotChange(uint32_t nowMs) {
   if (!_slotChangePending) {
     return;
+  }
+
+  if (_advertising->isAdvertising()) {
+    if (!_advertising->stop()) {
+      if (nowMs - _lastAdvertisingErrorLogMs >= 1000) {
+        _lastAdvertisingErrorLogMs = nowMs;
+        Serial.println(F("[BLE] Failed to stop advertising during slot switch; retry remains scheduled"));
+      }
+      return;
+    }
+    if (_advertising->isAdvertising()) {
+      return;
+    }
   }
 
   LinkState link = linkSnapshot();
