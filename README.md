@@ -10,6 +10,7 @@
 - 三个独立 BLE 槽位，广播名称分别为 `ESP32-BLE-1`、`ESP32-BLE-2` 和 `ESP32-BLE-3`。
 - 每个槽位保存关联的配对主机地址，NimBLE 保存该主机的 BLE bond；已配对槽位使用面向该主机的定向可连接广播。其他设备不能通过该定向广播连接。
 - 未配对槽位使用开放的可连接广播，等待新主机配对。
+- 安全认证失败或超时会断开连接并保留现有配对数据，随后继续定向重连；若配对密钥已失效，需在设备和主机两侧清除配对后重新配对。
 - BLE HID 报告在连接、加密且主机已订阅输入报告后发送。
 - 电池电量通过 BLE HID Battery Service 上报。
 - USB 键盘拔出时清空待发送输入，并安排一个按键释放报告，避免主机残留按键按下状态。
@@ -90,6 +91,7 @@ This project runs on an ESP32-S3. It reads a USB HID keyboard through USB Host a
 - Provides three independent BLE slots named `ESP32-BLE-1`, `ESP32-BLE-2`, and `ESP32-BLE-3`.
 - Each slot stores its associated peer address, and NimBLE stores the host's BLE bond. A paired slot uses directed connectable advertising addressed to that peer; other devices cannot connect through that directed advertisement.
 - An unpaired slot uses open connectable advertising for pairing.
+- Security authentication failures or timeouts disconnect and retry with the saved bond instead of deleting pairing data. If the bond is invalid, clear the pairing on both the device and host before pairing again.
 - Sends BLE HID reports only after the connection is encrypted and the host subscribes to the input report.
 - Reports battery level through the BLE HID Battery Service.
 - On USB keyboard removal, clears queued input and schedules a key-release report to avoid leaving keys logically pressed.

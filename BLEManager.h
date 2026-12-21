@@ -56,7 +56,7 @@ private:
     None,
     ClearSlot,
     ClearAll,
-    AuthenticationRecovery
+    AuthenticationRetry
   };
 
   class ServerCallbacks;

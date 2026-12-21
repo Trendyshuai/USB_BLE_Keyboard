@@ -59,6 +59,12 @@ void LEDManager::turnOff() {
   _clearActive = false;
   for (uint8_t i = 0; i < DEVICE_SLOT_COUNT; ++i) {
     writeLed(i, false, 0);
+    if (_pwmAvailable[i] && !ledcDetach(LED_PINS[i])) {
+      Serial.printf("[LED] Failed to detach PWM from GPIO%u before sleep\n", LED_PINS[i]);
+    }
+    _pwmAvailable[i] = false;
+    pinMode(LED_PINS[i], OUTPUT);
+    digitalWrite(LED_PINS[i], LED_ACTIVE_LOW ? HIGH : LOW);
     const esp_err_t holdError = gpio_hold_en(static_cast<gpio_num_t>(LED_PINS[i]));
     if (holdError != ESP_OK) {
       Serial.printf("[LED] Failed to hold GPIO%u off during sleep: %d\n", LED_PINS[i], static_cast<int>(holdError));

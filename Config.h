@@ -57,8 +57,8 @@ static constexpr uint32_t BLE_REPORT_RETRY_MS = 5;
 static constexpr uint32_t BLE_RELEASE_REPEAT_1_MS = 50;
 static constexpr uint32_t BLE_RELEASE_REPEAT_2_MS = 100;
 static constexpr uint32_t BLE_IDLE_HEARTBEAT_MS = 1000;
-static constexpr uint32_t BLE_IDLE_TIMEOUT_MS = 5UL * 60UL * 1000UL;
-static constexpr uint32_t DEEP_SLEEP_AFTER_IDLE_MS = 15UL * 60UL * 1000UL;  // 进入空闲模式后继续空闲 15 分钟再休眠。
+static constexpr uint32_t BLE_IDLE_TIMEOUT_MS = 1UL * 60UL * 1000UL;
+static constexpr uint32_t DEEP_SLEEP_AFTER_IDLE_MS = 1UL * 60UL * 1000UL;  // 进入空闲模式后继续空闲 15 分钟再休眠。
 static constexpr int16_t DEEP_SLEEP_WAKE_PIN = -BUTTON_PIN;  // 0=仅 RST/EN；负数=对应 GPIO 低电平唤醒；正数=高电平唤醒。
 
 static constexpr uint8_t BATTERY_ADC_PIN = 1;

@@ -444,7 +444,7 @@ bool BLEManager::requestClearAll() {
 }
 
 void BLEManager::scheduleOperation(PendingOperation operation, uint8_t slot, const PeerAddress& peer, uint32_t nowMs) {
-  if (operation == PendingOperation::AuthenticationRecovery && _operation != PendingOperation::None) {
+  if (operation == PendingOperation::AuthenticationRetry && _operation != PendingOperation::None) {
     return;
   }
   if (_operation == PendingOperation::ClearAll && operation != PendingOperation::ClearAll) {
@@ -508,6 +508,11 @@ bool BLEManager::removeSlotMetadata(uint8_t slot) {
 }
 
 bool BLEManager::executeOperation() {
+  if (_operation == PendingOperation::AuthenticationRetry) {
+    // 认证异常只完成断开流程，保留主机与槽位的配对数据供重连使用。
+    return true;
+  }
+
   if (_operation == PendingOperation::ClearAll) {
     if (!NimBLEDevice::deleteAllBonds()) {
       Serial.println(F("[BLE] Failed to delete all bonds; will retry"));
@@ -578,7 +583,7 @@ void BLEManager::processOperation(uint32_t nowMs) {
     _feedbackPending = 1;
     Serial.printf("[BLE] Slot %u pairing cleared\n", _selectedSlot + 1);
   } else {
-    Serial.println(F("[BLE] Failed authentication data removed; open pairing restored"));
+    Serial.println(F("[BLE] Authentication failed; saved bond retained and reconnect advertising resumed"));
   }
 }
 
@@ -592,7 +597,7 @@ void BLEManager::requestDisconnect(uint16_t handle) {
 
 void BLEManager::rememberBoundPeer(uint8_t slot, const PeerAddress& peer) {
   if (slot >= DEVICE_SLOT_COUNT || !peer.valid || _operation == PendingOperation::ClearAll ||
-      ((_operation == PendingOperation::ClearSlot || _operation == PendingOperation::AuthenticationRecovery) && _operationSlot == slot)) {
+      ((_operation == PendingOperation::ClearSlot || _operation == PendingOperation::AuthenticationRetry) && _operationSlot == slot)) {
     return;
   }
 
@@ -831,9 +836,9 @@ void BLEManager::processEvents(uint32_t nowMs) {
         Serial.println(F("[BLE] Waiting for peer identity address before saving bond"));
       }
     } else {
-      Serial.println(F("[BLE] Authentication failed; disconnecting and recovering slot"));
+      Serial.println(F("[BLE] Authentication failed; disconnecting and retrying saved bond"));
       const PeerAddress& failedPeer = authPeer.valid ? authPeer : authOta;
-      scheduleOperation(PendingOperation::AuthenticationRecovery, authSlot, failedPeer, nowMs);
+      scheduleOperation(PendingOperation::AuthenticationRetry, authSlot, failedPeer, nowMs);
     }
   }
 
@@ -880,9 +885,9 @@ void BLEManager::processConnectionMaintenance(uint32_t nowMs) {
 
   if (!link.encrypted) {
     if (timeReached(nowMs, _securityDeadlineMs)) {
-      Serial.println(F("[BLE] Security timed out; recovering slot pairing"));
+      Serial.println(F("[BLE] Security timed out; disconnecting and retrying saved bond"));
       const PeerAddress& failedPeer = link.peer.valid ? link.peer : link.otaPeer;
-      scheduleOperation(PendingOperation::AuthenticationRecovery, link.slot, failedPeer, nowMs);
+      scheduleOperation(PendingOperation::AuthenticationRetry, link.slot, failedPeer, nowMs);
       return;
     }
     if (timeReached(nowMs, _nextSecurityAttemptMs)) {
